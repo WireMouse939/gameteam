@@ -1,7 +1,7 @@
 #pragma once
 
 #include "GameTypes.h"
-#include <stack>
+#include "History.h"
 
 // 一局游戏由一个控制器管理。创建后先调用 startGame()。
 class GameController {
@@ -23,5 +23,5 @@ public:
 
 private:
     Game game_;
-    std::stack<Game> history_;  // 与 D 的 using History = std::stack<Game> 兼容
+    History history_;  // 用链式栈保存有效交换前的游戏状态
 };
