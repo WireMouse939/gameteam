@@ -21,6 +21,8 @@ void GameController::startGame(int moves) {
 }
 
 bool GameController::playMove(Pos a, Pos b) {
+    // 即使本次交换无效，也不能重播上一次的动画。
+    lastRounds_.clear();
     if (game_.movesLeft <= 0) return false;
 
     // 先在副本上处理整回合，无效交换不会改变当前游戏或历史记录。
@@ -32,11 +34,21 @@ bool GameController::playMove(Pos a, Pos b) {
 
     // 一次交换只扣一步，连消轮次从 1 开始。
     --next.movesLeft;
-    int round = 1;
     while (!cells.empty()) {
-        int count = eliminate(next.board, cells, next.rng);
-        next.score += pointsFor(count, round);
-        ++round;
+        CascadeRound& round = lastRounds_.emplace_back();
+        round.before = next.board;
+        // 等消除模块支持输出下落轨迹后，在这里传入 &round.falls。
+        const int count = eliminate(next.board, cells, next.rng);
+        round.after = next.board;
+        round.points = pointsFor(count, static_cast<int>(lastRounds_.size()));
+        next.score += round.points;
+
+        // eliminate 按值接收队列，原队列仍保留本轮所有去重后的坐标。
+        round.removed.reserve(cells.size());
+        while (!cells.empty()) {
+            round.removed.push_back(cells.front());
+            cells.pop();
+        }
         cells = findMatches(next.board);
     }
 
@@ -51,5 +63,6 @@ bool GameController::playMove(Pos a, Pos b) {
 }
 
 bool GameController::undoLastMove() {
+    lastRounds_.clear();
     return undo(history_, game_);
 }
