@@ -6,6 +6,9 @@
 // 按行优先排列，交叉点只入队一次。没有匹配时返回空队列。
 std::queue<Pos> findMatches(const Board& board);
 
-// 仅在棋盘填满且无现成匹配时调用。若存在能产生匹配的相邻交换，
-// 则返回 true。试走只修改副本。
+// 在填满且无现成匹配的棋盘上，推荐首轮消除格数最多的交换。
+// 同分按行优先、先右后下。无解返回 false，保留原来的 a、b。
+bool findHint(const Board& board, Pos& a, Pos& b);
+
+// 与 findHint 使用同一套规则，只判断是否有合法走法。
 bool hasValidMove(const Board& board);
