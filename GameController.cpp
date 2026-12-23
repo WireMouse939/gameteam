@@ -20,6 +20,10 @@ void GameController::startGame(int moves) {
     generatePlayableBoard(game_);
 }
 
+bool GameController::getHint(Pos& a, Pos& b) const {
+    return game_.movesLeft > 0 && findHint(game_.board, a, b);
+}
+
 bool GameController::playMove(Pos a, Pos b) {
     // 即使本次交换无效，也不能重播上一次的动画。
     lastRounds_.clear();
@@ -37,8 +41,8 @@ bool GameController::playMove(Pos a, Pos b) {
     while (!cells.empty()) {
         CascadeRound& round = lastRounds_.emplace_back();
         round.before = next.board;
-        // 等消除模块支持输出下落轨迹后，在这里传入 &round.falls。
-        const int count = eliminate(next.board, cells, next.rng);
+        // 在消除时记录实际移动和补充的宝石，供界面逐轮播放。
+        const int count = eliminate(next.board, cells, next.rng, &round.falls);
         round.after = next.board;
         round.points = pointsFor(count, static_cast<int>(lastRounds_.size()));
         next.score += round.points;
