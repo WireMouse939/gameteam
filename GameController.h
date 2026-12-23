@@ -7,7 +7,7 @@
 class GameController {
 public:
     // 重置分数和步数，清空历史，生成无初始三连且有可行走法的棋盘。
-    void startGame();
+    void startGame(int moves = InitialMoves);
 
     // 无效交换或步数耗尽时返回 false，游戏和历史均保持不变。
     // 有效时保存交换前的状态，只扣一步，结算所有连消后返回 true。
@@ -21,7 +21,13 @@ public:
         return game_;
     }
 
+    // 按消除顺序读取最近一次交换的动画记录。
+    const std::vector<CascadeRound>& getLastRounds() const {
+        return lastRounds_;
+    }
+
 private:
     Game game_;
     History history_;  // 用链式栈保存有效交换前的游戏状态
+    std::vector<CascadeRound> lastRounds_;
 };

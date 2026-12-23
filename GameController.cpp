@@ -11,10 +11,12 @@ static void generatePlayableBoard(Game& game) {
     } while (!hasValidMove(game.board));
 }
 
-void GameController::startGame() {
+void GameController::startGame(int moves) {
     clearHistory(history_);
+    lastRounds_.clear();
     game_.score = 0;
-    game_.movesLeft = InitialMoves;
+    game_.initialMoves = moves;
+    game_.movesLeft = moves;
     generatePlayableBoard(game_);
 }
 

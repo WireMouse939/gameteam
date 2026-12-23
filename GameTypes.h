@@ -2,6 +2,7 @@
 
 #include <array>
 #include <random>
+#include <vector>
 
 constexpr int N = 6;              // 棋盘有 N 行、N 列
 constexpr int ColorCount = 5;     // 宝石颜色数
@@ -22,9 +23,26 @@ struct Game {
     int score = 0;
     int movesLeft = InitialMoves;
     std::mt19937 rng{42};  // 固定种子，便于复现测试
+    int initialMoves = InitialMoves;  // 本局初始步数，扣步时保持不变
 };
 
-enum class ActionType { Swap, Undo, Restart, Quit };
+// 新补充的宝石从棋盘上方落下，from.row 可以为负数，仅用于动画。
+struct GemFall {
+    Pos from;
+    Pos to;
+    int color;
+};
+
+// 一次交换可能触发多轮消除，每轮对应一条动画记录。
+struct CascadeRound {
+    Board before{};
+    Board after{};
+    std::vector<Pos> removed;    // 本轮消除的格子，交叉点只记录一次
+    std::vector<GemFall> falls;  // 下落和补充轨迹
+    int points = 0;              // 本轮新增分数
+};
+
+enum class ActionType { Swap, Undo, Restart, Quit, Hint, ChangeMode };
 
 // 界面将玩家操作交给主程序，只有 Swap 需要两个坐标。
 struct Action {
