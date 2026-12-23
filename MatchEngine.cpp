@@ -39,22 +39,32 @@ std::queue<Pos> findMatches(const Board& board) {
     return cells;
 }
 
-bool hasValidMove(const Board& board) {
-    auto canMatch = [&](Pos a, Pos b) {
+bool findHint(const Board& board, Pos& a, Pos& b) {
+    std::size_t bestCount = 0;
+    auto tryMove = [&](Pos from, Pos to) {
         Board trial = board;
-        return swapAdjacent(trial, a, b) && !findMatches(trial).empty();
+        if (!swapAdjacent(trial, from, to)) return;
+
+        // findMatches 已对交叉点去重。只比较首轮，平分时保留先找到的走法。
+        const auto count = findMatches(trial).size();
+        if (count > bestCount) {
+            bestCount = count;
+            a = from;
+            b = to;
+        }
     };
 
     // 每对相邻格只尝试一次。
     for (int r = 0; r < N; ++r) {
         for (int c = 0; c < N; ++c) {
-            if (c + 1 < N && canMatch({r, c}, {r, c + 1})) {
-                return true;
-            }
-            if (r + 1 < N && canMatch({r, c}, {r + 1, c})) {
-                return true;
-            }
+            if (c + 1 < N) tryMove({r, c}, {r, c + 1});
+            if (r + 1 < N) tryMove({r, c}, {r + 1, c});
         }
     }
-    return false;
+    return bestCount > 0;
+}
+
+bool hasValidMove(const Board& board) {
+    Pos a{}, b{};
+    return findHint(board, a, b);
 }
