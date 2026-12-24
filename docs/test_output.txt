@@ -2,4 +2,5 @@ PASS score
 PASS cross, boundaries, dead board
 PASS controller rejection, hint, undo, restart
 PASS two rounds: attempt=6 swap=4,4 -> 5,4 counts=6,3 score=120 board=234142/224523/452351/451231/132424/352241/
+PASS cumulative stats, final undo; reshuffle encountered=0
 PASS rankings
