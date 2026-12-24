@@ -1,12 +1,8 @@
 #include "GameController.h"
 #include "GameView.h"
 
-// C 的新版界面到位后，编译时加 -DGEM_VIEW_V2 启用提示和动画。
-// D 的 Ranking.h 和 Ranking.cpp 到位后加 -DGEM_RANKING 启用成绩保存。
-#ifdef GEM_RANKING
 #include "Ranking.h"
 #include <iostream>
-#endif
 
 // 步数模式按 30 → 20 → 40 → 30 循环切换。
 static int nextMode(int moves) {
@@ -18,22 +14,17 @@ static int nextMode(int moves) {
 // 只在离开已结束的对局时保存，允许玩家在结算画面撤销最后一步。
 static void finishGame(const Game& game) {
     if (game.movesLeft != 0) return;
-#ifdef GEM_RANKING
     if (!saveScore(game.initialMoves, game.score)) {
         std::cerr << "Failed to save score.\n";
     }
-#endif
 }
 
 static void beginGame(GameController& controller, int moves) {
     controller.startGame(moves);
-#if defined(GEM_VIEW_V2) && defined(GEM_RANKING)
     showRanking(moves, loadRanking(moves));
-#endif
 }
 
 static void handleSwap(GameController& controller, Pos a, Pos b) {
-#ifdef GEM_VIEW_V2
     // 只为相邻格播放交换或回弹。棋盘快照必须在 playMove 前保存。
     const Game& game = controller.getGame();
     if (game.movesLeft <= 0) return;
@@ -53,9 +44,6 @@ static void handleSwap(GameController& controller, Pos a, Pos b) {
     for (const auto& round : controller.getLastRounds()) {
         animateCascade(round, number++);
     }
-#else
-    controller.playMove(a, b);
-#endif
 }
 
 int main() {
@@ -91,14 +79,11 @@ int main() {
                 beginGame(controller, nextMode(game.initialMoves));
             }
             break;
-        case ActionType::Hint:
-#ifdef GEM_VIEW_V2
-            {
-                Pos a{}, b{};
-                if (controller.getHint(a, b)) showHint(a, b);
-            }
-#endif
+        case ActionType::Hint: {
+            Pos a{}, b{};
+            if (controller.getHint(a, b)) showHint(a, b);
             break;
+        }
         case ActionType::Quit:
             finishGame(game);
             closeView();

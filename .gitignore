@@ -1,0 +1,15 @@
+# 本地排行榜
+rankings.txt
+
+# 编译和调试产物
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+
+# Visual Studio 本地缓存及构建目录
+.vs/
+Debug/
+Release/
+x64/
