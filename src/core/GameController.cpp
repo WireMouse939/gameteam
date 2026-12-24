@@ -3,14 +3,8 @@
 #include "MatchEngine.h"
 #include "Eliminate.h"
 #include "Score.h"
-#include <algorithm>
-#include <limits>
 
-// D 的 addScore 接入前，先保证总分和单步合计不会溢出。
-static int accumulatePoints(int current, int points) {
-    const int limit = std::numeric_limits<int>::max();
-    return points > limit - current ? limit : current + points;
-}
+#include <algorithm>
 
 // 开局或无解洗牌失败时生成新棋盘。这里只换棋盘，保留分数和步数。
 static void generatePlayableBoard(Game& game) {
@@ -68,8 +62,8 @@ bool GameController::playMove(Pos a, Pos b) {
         round.after = next.board;
         round.points = pointsFor(count, static_cast<int>(lastRounds_.size()));
         next.stats.totalRemoved += count;
-        movePoints = accumulatePoints(movePoints, round.points);
-        next.score = accumulatePoints(next.score, round.points);
+        movePoints = addScore(movePoints, round.points);
+        next.score = addScore(next.score, round.points);
 
         // eliminate 按值接收队列，原队列仍保留本轮所有去重后的坐标。
         round.removed.reserve(cells.size());

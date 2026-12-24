@@ -2,6 +2,8 @@
 #include "storage/Ranking.h"
 #include "ui/GameView.h"
 
+#include <vector>
+
 // 步数模式按 30 → 20 → 40 → 30 循环切换。
 static int nextMode(int moves) {
     if (moves == 30) return 20;
@@ -9,16 +11,18 @@ static int nextMode(int moves) {
     return 30;
 }
 
-// 菜单按选中档读取，不能使用上一局残留的 Game::initialMoves。
+// 菜单显示选中档，对局和结算显示本局所属档位。
 static void refreshRanking(ViewState& view, const Game& game) {
-    // D 增加带返回状态的读取接口后，区分读取失败与空榜。
-    const auto scores = loadRanking(view.selectedMoves);
-    view.newRecord = view.screen == Screen::Result && game.score > 0
-                     && (scores.empty() || game.score > scores.front());
-    showRanking(view.selectedMoves, scores);
+    const int moves = view.screen == Screen::Menu ? view.selectedMoves : game.initialMoves;
+    std::vector<int> scores;
+    view.rankingAvailable = loadRanking(moves, scores);
+    // 空榜可以产生首条纪录，读取失败时无法判断是否破纪录。
+    view.newRecord = view.screen == Screen::Result && view.rankingAvailable
+                     && isNewRecord(scores, game.score);
+    showRanking(moves, scores);
 }
 
-// 只在离开结算页时调用。撤销、重绘和从菜单退出不写榜。
+// 只有已结算的对局才写榜，撤销或从菜单退出不会重复保存。
 static void finishGame(const Game& game, const ViewState& view) {
     if (view.screen != Screen::Result || game.movesLeft != 0) return;
     if (!saveScore(game.initialMoves, game.score)) {
