@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "GameTypes.h"
+#include "../core/GameTypes.h"
 
 // Member C - window, rendering, animation, and player interaction.
 //

@@ -32,7 +32,8 @@
 
 ## 编译
 ```
-g++ -std=c++17 -I. tests/check.cpp Board.cpp GameController.cpp MatchEngine.cpp Eliminate.cpp Score.cpp History.cpp Ranking.cpp -o check.exe
+g++ -std=c++17 tests/check.cpp src/core/*.cpp src/storage/*.cpp -o check.exe
+if ($LASTEXITCODE -eq 0) { .\check.exe }
 ```
 ## 当前构建说明
 上表保留早期联调结果。c9b3ae9 已移除 GEM_RANKING 和 GEM_VIEW_V2 条件编译开关，直接编译根目录全部 cpp 文件。Score.cpp 保护单轮计分，极端情况下控制器累加总分仍可能溢出。

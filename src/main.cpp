@@ -1,7 +1,7 @@
-#include "GameController.h"
-#include "GameView.h"
+#include "core/GameController.h"
+#include "ui/GameView.h"
 
-#include "Ranking.h"
+#include "storage/Ranking.h"
 #include <iostream>
 
 // 步数模式按 30 → 20 → 40 → 30 循环切换。

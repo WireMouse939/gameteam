@@ -19,7 +19,7 @@
 已用 Windows x64、MinGW-w64 g++ 14.2.0、C++17 验证。在含 main.cpp 的目录打开 PowerShell，确保 g++ 在 PATH 中。
 
 ~~~powershell
-g++ -std=c++17 -Wall -Wextra -pedantic -static *.cpp -o GemTeam.exe -lgdi32 -luser32
+g++ -std=c++17 -Wall -Wextra -pedantic -static src/main.cpp src/core/*.cpp src/ui/*.cpp src/storage/*.cpp -o GemTeam.exe -lgdi32 -luser32
 if ($LASTEXITCODE -eq 0) { .\GemTeam.exe }
 ~~~
 
@@ -28,7 +28,7 @@ if ($LASTEXITCODE -eq 0) { .\GemTeam.exe }
 测试程序有独立入口，需保留 assert 断言。用例和窗口验收见 [测试记录](docs/tests.md)。
 
 ~~~powershell
-g++ -std=c++17 -I. tests/check.cpp Board.cpp GameController.cpp MatchEngine.cpp Eliminate.cpp Score.cpp History.cpp Ranking.cpp -o check.exe
+g++ -std=c++17 tests/check.cpp src/core/*.cpp src/storage/*.cpp -o check.exe
 if ($LASTEXITCODE -eq 0) { .\check.exe }
 ~~~
 正式游戏每次开局、重开或切换模式都会重新取随机种子。局内补充宝石和无解重排沿用本局随机数生成器。撤销恢复随机状态，重走同一步可得到相同结果。自动测试显式指定种子 42。

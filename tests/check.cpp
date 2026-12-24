@@ -1,9 +1,9 @@
-#include "GameController.h"
-#include "Board.h"
-#include "MatchEngine.h"
-#include "Eliminate.h"
-#include "Score.h"
-#include "Ranking.h"
+#include "../src/core/GameController.h"
+#include "../src/core/Board.h"
+#include "../src/core/MatchEngine.h"
+#include "../src/core/Eliminate.h"
+#include "../src/core/Score.h"
+#include "../src/storage/Ranking.h"
 #include <cassert>
 #include <algorithm>
 #include <filesystem>
