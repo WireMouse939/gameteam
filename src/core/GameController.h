@@ -20,8 +20,13 @@ public:
     // 有效时保存交换前的状态，只扣一步，结算所有连消后返回 true。
     bool playMove(Pos a, Pos b);
 
-    // 查询首轮消除格数最多的走法。已结束或无解时返回 false。
-    bool getHint(Pos& a, Pos& b) const;
+    // 可选输出首轮消除格数。失败时保留坐标，格数置零。
+    bool getHint(Pos& a, Pos& b, int* firstCount = nullptr) const;
+
+    // 上一步是否因无解更换了棋盘。最后一轮的 after 仍为重排前的棋盘。
+    bool wasReshuffled() const {
+        return reshuffled_;
+    }
 
     // 恢复上一次有效交换前的状态。没有历史记录时返回 false。
     bool undoLastMove();
@@ -38,6 +43,7 @@ public:
 
 private:
     bool replaySequence_ = false;
+    bool reshuffled_ = false;
     Game game_;
     History history_;  // 用链式栈保存有效交换前的游戏状态
     std::vector<CascadeRound> lastRounds_;

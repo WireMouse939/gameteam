@@ -221,7 +221,7 @@ enum ButtonId {
     kButtonQuit = 2
 };
 
-struct ViewState {
+struct BoardViewSnapshot {
     Board board{};
     int score = 0;
     int movesLeft = InitialMoves;
@@ -262,7 +262,7 @@ HFONT g_fontOverlayLabel = nullptr;
 HFONT g_fontOverlayScore = nullptr;
 HFONT g_fontOverlayHint = nullptr;
 
-ViewState g_view;
+BoardViewSnapshot g_view;
 bool g_hasGame = false;
 bool g_hasSelection = false;
 Pos g_selected{};
@@ -1261,7 +1261,7 @@ bool openView() {
     }
 
     g_hwnd = hwnd;
-    g_view = ViewState{};
+    g_view = BoardViewSnapshot{};
     g_hasGame = false;
     g_hasSelection = false;
     g_selected = Pos{};
@@ -1334,7 +1334,7 @@ void closeView() {
         g_hwnd = nullptr;
     }
     destroyFonts();
-    g_view = ViewState{};
+    g_view = BoardViewSnapshot{};
     g_hasGame = false;
     g_hasSelection = false;
     g_selected = Pos{};

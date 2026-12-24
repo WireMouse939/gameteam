@@ -11,17 +11,27 @@ static int nextMode(int moves) {
     return 30;
 }
 
-// 只在离开已结束的对局时保存，允许玩家在结算画面撤销最后一步。
-static void finishGame(const Game& game) {
-    if (game.movesLeft != 0) return;
+// 菜单按选中档读取，不能使用上一局残留的 Game::initialMoves。
+static void refreshRanking(ViewState& view, const Game& game) {
+    // D 增加带返回状态的读取接口后，区分读取失败与空榜。
+    const auto scores = loadRanking(view.selectedMoves);
+    view.newRecord = view.screen == Screen::Result && game.score > 0
+                     && (scores.empty() || game.score > scores.front());
+    showRanking(view.selectedMoves, scores);
+}
+
+// 只在离开结算页时调用。撤销、重绘和从菜单退出不写榜。
+static void finishGame(const Game& game, const ViewState& view) {
+    if (view.screen != Screen::Result || game.movesLeft != 0) return;
     if (!saveScore(game.initialMoves, game.score)) {
         std::cerr << "Failed to save score.\n";
     }
 }
 
-static void beginGame(GameController& controller, int moves) {
-    controller.startGame(moves);
-    showRanking(moves, loadRanking(moves));
+static void beginGame(GameController& controller, ViewState& view) {
+    controller.startGame(view.selectedMoves);
+    view.screen = Screen::Playing;
+    refreshRanking(view, controller.getGame());
 }
 
 static void handleSwap(GameController& controller, Pos a, Pos b) {
@@ -52,7 +62,9 @@ int main() {
         return 1;
     }
 
-    beginGame(controller, InitialMoves);
+    ViewState view;
+    // 旧界面没有开始按钮。C 的菜单合入后，这里改为只调用 refreshRanking。
+    beginGame(controller, view);
 
     // 每轮先显示最新状态，再等待玩家操作。
     // 步数用完后仍保留窗口，方便玩家撤销、重开或退出。
@@ -61,33 +73,90 @@ int main() {
         draw(game);
         const Action action = readAction();
 
-        switch (action.type) {
-        case ActionType::Swap:
-            handleSwap(controller, action.a, action.b);
-            break;
-        case ActionType::Undo:
-            controller.undoLastMove();
-            break;
-        case ActionType::Restart:
-            finishGame(game);
-            beginGame(controller, game.initialMoves);
-            break;
-        case ActionType::ChangeMode:
-            // 仅在开局或结算时切换，避免误清正在进行的游戏。
-            if (game.movesLeft == game.initialMoves || game.movesLeft == 0) {
-                finishGame(game);
-                beginGame(controller, nextMode(game.initialMoves));
-            }
-            break;
-        case ActionType::Hint: {
-            Pos a{}, b{};
-            if (controller.getHint(a, b)) showHint(a, b);
-            break;
-        }
-        case ActionType::Quit:
-            finishGame(game);
+        if (action.type == ActionType::Quit) {
+            finishGame(game, view);
             closeView();
             return 0;
+        }
+
+        switch (view.screen) {
+        case Screen::Menu:
+            if (action.type == ActionType::Start) {
+                beginGame(controller, view);
+            } else if (action.type == ActionType::ChangeMode) {
+                view.selectedMoves = nextMode(view.selectedMoves);
+                refreshRanking(view, game);
+            } else if (action.type == ActionType::SelectMode &&
+                       (action.moves == 20 || action.moves == 30 || action.moves == 40)) {
+                view.selectedMoves = action.moves;
+                refreshRanking(view, game);
+            }
+            break;
+
+        case Screen::Playing:
+            switch (action.type) {
+            case ActionType::Swap:
+                handleSwap(controller, action.a, action.b);
+                if (game.movesLeft == 0) {
+                    view.screen = Screen::Result;
+                    refreshRanking(view, game);
+                }
+                break;
+            case ActionType::Hint: {
+                Pos a{}, b{};
+                if (controller.getHint(a, b)) showHint(a, b);
+                break;
+            }
+            case ActionType::Undo:
+                controller.undoLastMove();
+                break;
+            case ActionType::Pause:
+                view.screen = Screen::Paused;
+                break;
+            case ActionType::Restart:
+                beginGame(controller, view);
+                break;
+            case ActionType::ChangeMode:
+                if (game.movesLeft == game.initialMoves) {
+                    view.selectedMoves = nextMode(view.selectedMoves);
+                    beginGame(controller, view);
+                }
+                break;
+            default:
+                break;
+            }
+            break;
+
+        case Screen::Paused:
+            if (action.type == ActionType::Resume) {
+                view.screen = Screen::Playing;
+            } else if (action.type == ActionType::Restart) {
+                beginGame(controller, view);
+            } else if (action.type == ActionType::BackToMenu) {
+                view.screen = Screen::Menu;
+                refreshRanking(view, game);
+            }
+            break;
+
+        case Screen::Result:
+            if (action.type == ActionType::Undo) {
+                if (controller.undoLastMove()) {
+                    view.screen = Screen::Playing;
+                    view.newRecord = false;
+                }
+            } else if (action.type == ActionType::BackToMenu) {
+                finishGame(game, view);
+                view.screen = Screen::Menu;
+                refreshRanking(view, game);
+            } else if (action.type == ActionType::Restart ||
+                       action.type == ActionType::ChangeMode) {
+                finishGame(game, view);
+                if (action.type == ActionType::ChangeMode) {
+                    view.selectedMoves = nextMode(view.selectedMoves);
+                }
+                beginGame(controller, view);
+            }
+            break;
         }
     }
 }
