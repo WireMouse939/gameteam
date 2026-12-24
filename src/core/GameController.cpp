@@ -12,7 +12,7 @@ static int accumulatePoints(int current, int points) {
     return points > limit - current ? limit : current + points;
 }
 
-// 开局和局中无解时都需要新棋盘。这里只换棋盘，保留分数和步数。
+// 开局或无解洗牌失败时生成新棋盘。这里只换棋盘，保留分数和步数。
 static void generatePlayableBoard(Game& game) {
     do {
         fillBoard(game.board, game.rng);
@@ -37,16 +37,11 @@ void GameController::startGame(int moves) {
 }
 
 bool GameController::getHint(Pos& a, Pos& b, int* firstCount) const {
-    if (firstCount) *firstCount = 0;
-    if (game_.movesLeft <= 0 || !findHint(game_.board, a, b)) return false;
-
-    // B 的 findHint 支持输出格数后，可直接传入 firstCount。
-    if (firstCount) {
-        Board trial = game_.board;
-        swapAdjacent(trial, a, b);
-        *firstCount = static_cast<int>(findMatches(trial).size());
+    if (game_.movesLeft <= 0) {
+        if (firstCount) *firstCount = 0;
+        return false;
     }
-    return true;
+    return findHint(game_.board, a, b, firstCount);
 }
 
 bool GameController::playMove(Pos a, Pos b) {
@@ -90,8 +85,10 @@ bool GameController::playMove(Pos a, Pos b) {
     next.stats.bestMove = std::max(next.stats.bestMove, movePoints);
 
     if (next.movesLeft > 0 && !hasValidMove(next.board)) {
-        // B 的 reshuffleBoard 接入后，仅在洗牌失败时重新生成。
-        generatePlayableBoard(next);
+        // 优先打乱已有宝石，保留各色数量。洗牌失败再重新生成。
+        if (!reshuffleBoard(next.board, next.rng)) {
+            generatePlayableBoard(next);
+        }
         reshuffled_ = true;
     }
 

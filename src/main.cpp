@@ -2,8 +2,6 @@
 #include "storage/Ranking.h"
 #include "ui/GameView.h"
 
-#include <iostream>
-
 // 步数模式按 30 → 20 → 40 → 30 循环切换。
 static int nextMode(int moves) {
     if (moves == 30) return 20;
@@ -24,7 +22,7 @@ static void refreshRanking(ViewState& view, const Game& game) {
 static void finishGame(const Game& game, const ViewState& view) {
     if (view.screen != Screen::Result || game.movesLeft != 0) return;
     if (!saveScore(game.initialMoves, game.score)) {
-        std::cerr << "Failed to save score.\n";
+        showNotice(L"成绩保存失败，本局成绩未写入排行榜。");
     }
 }
 
@@ -52,8 +50,13 @@ static void handleSwap(GameController& controller, Pos a, Pos b) {
     if (!accepted) return;
 
     int number = 1;
-    for (const auto& round : controller.getLastRounds()) {
+    const auto& rounds = controller.getLastRounds();
+    for (const auto& round : rounds) {
         animateCascade(round, number++);
+    }
+    // 最后一轮结束后，才从无解棋盘切换到控制器保存的新棋盘。
+    if (controller.wasReshuffled() && !rounds.empty()) {
+        animateReshuffle(rounds.back().after, controller.getGame().board);
     }
 }
 
@@ -85,7 +88,8 @@ static void handlePlayingAction(GameController& controller, ViewState& view, con
         break;
     case ActionType::Hint: {
         Pos a{}, b{};
-        if (controller.getHint(a, b)) showHint(a, b);
+        int firstCount = 0;
+        if (controller.getHint(a, b, &firstCount)) showHint(a, b, firstCount);
         break;
     }
     case ActionType::Undo:
@@ -151,11 +155,11 @@ int main() {
 
     GameController controller;
     ViewState view;
-    // 旧界面没有开始按钮。C 的菜单合入后，这里改为只调用 refreshRanking。
-    beginGame(controller, view);
+    // 菜单先显示默认档榜单，玩家点击开始后再生成棋盘。
+    refreshRanking(view, controller.getGame());
 
     while (true) {
-        draw(controller.getGame());
+        draw(controller.getGame(), view);
         const Action action = readAction();
         if (action.type == ActionType::Quit) break;
 

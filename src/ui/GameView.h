@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "GameTypes.h"
+#include "../core/GameTypes.h"
 
 // Member C - start menu, game screen, pause layer, result panel, input and
 // animation.  The view never changes the game state, history, stats, or
