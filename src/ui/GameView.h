@@ -2,73 +2,78 @@
 
 #include <vector>
 
-#include "../core/GameTypes.h"
+#include "GameTypes.h"
 
-// Member C - window, rendering, animation, and player interaction.
+// Member C - start menu, game screen, pause layer, result panel, input and
+// animation.  The view never changes the game state, history, stats, or
+// ranking files.  A owns all of those and passes a read-only ViewState in.
 //
 // Lifecycle:
 //   openView()        -> creates and shows the window
-//   draw(game)        -> redraws from a read-only snapshot of the game state
-//   readAction()      -> waits for one player action and returns it to A
+//   draw(game, view)  -> redraws the page selected by view.screen
+//   readAction()      -> waits for one action valid on the current page
 //   closeView()       -> destroys the window and releases GDI resources
 //
 // Hints and animations:
-//   A calls showHint() after finding a recommended move.
-//   A calls animateSwap() / animateCascade() while playing a move.  These
-//   functions pump window messages so the window keeps repainting and can be
-//   closed while an animation is running.
+//   showHint()        -> highlights two cells and the expected first-round count
+//   animateSwap()     -> adjacent swap, with bounce-back when accepted is false
+//   animateCascade()  -> shrink removed gems, then play falls/refills
+//   animateReshuffle()-> show the no-move notice, then switch to the new board
 //
 // Rankings:
-//   A calls showRanking() whenever a mode's saved scores are (re)loaded.  The
-//   view caches the list by initialMoves and displays the list matching the
-//   current Game::initialMoves, so changing modes switches the visible list.
+//   showRanking() caches top scores by initialMoves.  Menu pages use
+//   view.selectedMoves; game pages use game.initialMoves.  C never saves scores.
 //
-// The view never changes the board, score, movesLeft, or history.  It only
-// reports what the player did.  A remains responsible for all game rules,
-// including verifying swaps and deciding whether a mode change is allowed.
+// Notices:
+//   showNotice() displays a modal, acknowledgeable message from A (for example
+//   when saving a score failed).  It blocks until the player confirms; a window
+//   close during the notice is kept as the next readAction() result (Quit).
 
 // Opens the game window.  Returns true when the window is ready.
 bool openView();
 
-// Redraws the window from game.  The argument is const because the view
-// must not modify game.  A calls this after every state change.
+// Transitional interface retained for the old two-argument main loop.  It
+// synthesizes a ViewState (Playing, or Result when movesLeft is zero).
 void draw(const Game& game);
 
-// Waits for the next recognized player action:
-//   - the first click on a gem highlights it;
-//   - the second click on another gem returns Swap with both coordinates;
-//   - H returns Hint and M returns ChangeMode;
-//   - the on-screen buttons return Undo / Restart / Quit;
-//   - clicking the window close button also returns Quit.
-// Coordinates are (row, column), with row taken from mouse y and column
-// taken from mouse x.  Adjacency and swap legality are checked by A.
+// Draws the page selected by view.screen.  The view never modifies game or view.
+void draw(const Game& game, const ViewState& view);
+
+// Waits for the next action valid on the current page and returns it to A.
+// Menu: SelectMode / ChangeMode / Start / Quit.
+// Playing: Swap / Hint / Undo / Pause / Restart / ChangeMode / Quit.
+// Paused: Resume / Restart / BackToMenu (Confirmation is handled inside C).
+// Result: Undo / Restart / BackToMenu / ChangeMode / Quit.
+// Coordinates in Swap are (row, column).  A still verifies the swap rules.
 Action readAction();
 
 // Destroys the window and releases fonts/other GDI resources.
 void closeView();
 
-// Highlights the two cells of a recommended swap.  The hint is stored
-// separately from the player's own selected cell.  It is cleared by the next
-// click, Undo, Restart, ChangeMode, Quit, or by a new hint request; pressing H
-// does not clear the player's selected cell.  Passing an out-of-board cell
-// clears the hint.
-void showHint(Pos a, Pos b);
+// Highlights a recommended swap and displays the expected first-round count.
+// The default count is for the transitional call that has no count yet; the
+// phase-three A passes findHint's firstCount explicitly.
+void showHint(Pos a, Pos b, int firstCount = 0);
 
-// Plays the swap of two adjacent cells for the old board snapshot before.
-// accepted == true: the gems move to each other's cells.
-// accepted == false: the gems move across and then bounce back.
-// Non-adjacent coordinate pairs are ignored.  The function does not change any
-// game state; A calls draw(game) after the animation sequence.
+// Plays an adjacent swap using the old board.  accepted true moves the gems
+// to each other's cells; false moves them across and then bounces them back.
+// Non-adjacent coordinates are ignored.
 void animateSwap(const Board& before, Pos a, Pos b, bool accepted);
 
-// Plays one cascade round: shrinking removed gems, then falling/refilled gems.
-// The incoming round data comes from B through A.  The animation ends on
-// round.after and shows the round number with round.points.  A calls
-// draw(game) after all rounds have been played.
+// Plays one elimination round: removed gems shrink, then falls/refills are
+// animated.  The round ends on round.after.  A calls draw(game, view) after all
+// rounds have been played.
 void animateCascade(const CascadeRound& round, int roundNumber);
 
-// Supplies the saved ranking for one initialMoves mode.  The view stores the
-// list by mode and displays it when the current Game uses that initialMoves.
-// At most the first five entries are displayed; an empty list shows
-// "No scores yet".
+// Shows the no-valid-move message, then switches from before to after.  C does
+// not call matching, elimination, or random functions here.
+void animateReshuffle(const Board& before, const Board& after);
+
+// Stores the saved top-five scores for one step count.  The current page reads
+// the list matching its selected/current step count.
 void showRanking(int initialMoves, const std::vector<int>& scores);
+
+// Shows a modal notice with the supplied text.  Blocks until the player clicks
+// the confirm button (or closes the window).  showNotice() must not be called
+// from inside another C callback.
+void showNotice(const wchar_t* text);
