@@ -99,7 +99,7 @@ int main() {
     std::cout << "PASS cross, boundaries, dead board\n";
 
     // 3. Controller, hints, undo and restart
-    GameController g;
+    GameController g(42);
     g.startGame(20);
     Game before = g.getGame();
     assert(before.movesLeft == 20 && before.initialMoves == 20);
@@ -139,6 +139,7 @@ int main() {
     assert(!g.undoLastMove());
     assert(g.playMove(a, z));
     Game after = g.getGame();
+    assert(after.rng != before.rng);
     assert(after.movesLeft == 19);
     assert(g.undoLastMove());
     assert(g.getLastRounds().empty());

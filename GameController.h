@@ -6,6 +6,13 @@
 // 一局游戏由一个控制器管理。创建后先调用 startGame()。
 class GameController {
 public:
+    GameController() = default;
+
+    // 自动测试可指定初始种子，让多局连续使用同一条可复现的随机序列。
+    explicit GameController(std::mt19937::result_type seed) : replaySequence_(true) {
+        game_.rng.seed(seed);
+    }
+
     // 重置分数和步数，清空历史，生成无初始三连且有可行走法的棋盘。
     void startGame(int moves = InitialMoves);
 
@@ -30,6 +37,7 @@ public:
     }
 
 private:
+    bool replaySequence_ = false;
     Game game_;
     History history_;  // 用链式栈保存有效交换前的游戏状态
     std::vector<CascadeRound> lastRounds_;

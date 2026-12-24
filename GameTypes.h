@@ -22,7 +22,7 @@ struct Game {
     Board board{};
     int score = 0;
     int movesLeft = InitialMoves;
-    std::mt19937 rng{42};  // 固定种子，便于复现测试
+    std::mt19937 rng;  // 开局、消除补充和无解重排共用，撤销时随棋盘恢复
     int initialMoves = InitialMoves;  // 本局初始步数，扣步时保持不变
 };
 
