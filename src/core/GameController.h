@@ -13,7 +13,12 @@ public:
         game_.rng.seed(seed);
     }
 
-    // 重置分数和步数，清空历史，生成无初始三连且有可行走法的棋盘。
+    // 菜单选档和控制器开局共用同一套步数规则。
+    static constexpr bool isValidMode(int moves) {
+        return moves == 20 || moves == 30 || moves == 40;
+    }
+
+    // 非法档位保持原局不变。合法开局重置分数、统计和历史，生成可玩棋盘。
     void startGame(int moves = InitialMoves);
 
     // 无效交换或步数耗尽时返回 false，游戏和历史均保持不变。

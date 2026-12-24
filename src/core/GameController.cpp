@@ -20,6 +20,8 @@ static void generatePlayableBoard(Game& game) {
 }
 
 void GameController::startGame(int moves) {
+    if (!isValidMode(moves)) return;
+
     // 正式游戏每局重新取种子，局内每次补充宝石时继续使用本局的生成器。
     if (!replaySequence_) {
         game_.rng.seed(std::random_device{}());

@@ -1,7 +1,7 @@
 #include "core/GameController.h"
+#include "storage/Ranking.h"
 #include "ui/GameView.h"
 
-#include "storage/Ranking.h"
 #include <iostream>
 
 // 步数模式按 30 → 20 → 40 → 30 循环切换。
@@ -29,6 +29,7 @@ static void finishGame(const Game& game, const ViewState& view) {
 }
 
 static void beginGame(GameController& controller, ViewState& view) {
+    if (!GameController::isValidMode(view.selectedMoves)) return;
     controller.startGame(view.selectedMoves);
     view.screen = Screen::Playing;
     refreshRanking(view, controller.getGame());
@@ -56,107 +57,125 @@ static void handleSwap(GameController& controller, Pos a, Pos b) {
     }
 }
 
-int main() {
-    GameController controller;
-    if (!openView()) {
-        return 1;
+static void handleMenuAction(GameController& controller, ViewState& view, const Action& action) {
+    if (action.type == ActionType::Start) {
+        beginGame(controller, view);
+        return;
     }
 
+    // 选档只刷新榜单，点击开始后才生成棋盘。
+    if (action.type == ActionType::ChangeMode) {
+        view.selectedMoves = nextMode(view.selectedMoves);
+    } else if (action.type == ActionType::SelectMode && GameController::isValidMode(action.moves)) {
+        view.selectedMoves = action.moves;
+    } else {
+        return;
+    }
+    refreshRanking(view, controller.getGame());
+}
+
+static void handlePlayingAction(GameController& controller, ViewState& view, const Action& action) {
+    switch (action.type) {
+    case ActionType::Swap:
+        handleSwap(controller, action.a, action.b);
+        if (controller.getGame().movesLeft == 0) {
+            view.screen = Screen::Result;
+            refreshRanking(view, controller.getGame());
+        }
+        break;
+    case ActionType::Hint: {
+        Pos a{}, b{};
+        if (controller.getHint(a, b)) showHint(a, b);
+        break;
+    }
+    case ActionType::Undo:
+        controller.undoLastMove();
+        break;
+    case ActionType::Pause:
+        view.screen = Screen::Paused;
+        break;
+    case ActionType::Restart:
+        beginGame(controller, view);
+        break;
+    case ActionType::ChangeMode: {
+        const Game& game = controller.getGame();
+        if (game.movesLeft == game.initialMoves) {
+            view.selectedMoves = nextMode(view.selectedMoves);
+            beginGame(controller, view);
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+static void handlePausedAction(GameController& controller, ViewState& view, const Action& action) {
+    if (action.type == ActionType::Resume) {
+        view.screen = Screen::Playing;
+    } else if (action.type == ActionType::Restart) {
+        beginGame(controller, view);
+    } else if (action.type == ActionType::BackToMenu) {
+        view.screen = Screen::Menu;
+        refreshRanking(view, controller.getGame());
+    }
+}
+
+static void handleResultAction(GameController& controller, ViewState& view, const Action& action) {
+    if (action.type == ActionType::Undo) {
+        if (controller.undoLastMove()) {
+            view.screen = Screen::Playing;
+            view.newRecord = false;
+        }
+        return;
+    }
+
+    // 先确认要离开结算页，再按旧档位保存一次成绩。
+    if (action.type != ActionType::BackToMenu && action.type != ActionType::Restart &&
+        action.type != ActionType::ChangeMode) return;
+
+    finishGame(controller.getGame(), view);
+    if (action.type == ActionType::BackToMenu) {
+        view.screen = Screen::Menu;
+        refreshRanking(view, controller.getGame());
+    } else {
+        if (action.type == ActionType::ChangeMode) {
+            view.selectedMoves = nextMode(view.selectedMoves);
+        }
+        beginGame(controller, view);
+    }
+}
+
+int main() {
+    if (!openView()) return 1;
+
+    GameController controller;
     ViewState view;
     // 旧界面没有开始按钮。C 的菜单合入后，这里改为只调用 refreshRanking。
     beginGame(controller, view);
 
-    // 每轮先显示最新状态，再等待玩家操作。
-    // 步数用完后仍保留窗口，方便玩家撤销、重开或退出。
     while (true) {
-        const Game& game = controller.getGame();
-        draw(game);
+        draw(controller.getGame());
         const Action action = readAction();
-
-        if (action.type == ActionType::Quit) {
-            finishGame(game, view);
-            closeView();
-            return 0;
-        }
+        if (action.type == ActionType::Quit) break;
 
         switch (view.screen) {
         case Screen::Menu:
-            if (action.type == ActionType::Start) {
-                beginGame(controller, view);
-            } else if (action.type == ActionType::ChangeMode) {
-                view.selectedMoves = nextMode(view.selectedMoves);
-                refreshRanking(view, game);
-            } else if (action.type == ActionType::SelectMode &&
-                       (action.moves == 20 || action.moves == 30 || action.moves == 40)) {
-                view.selectedMoves = action.moves;
-                refreshRanking(view, game);
-            }
+            handleMenuAction(controller, view, action);
             break;
-
         case Screen::Playing:
-            switch (action.type) {
-            case ActionType::Swap:
-                handleSwap(controller, action.a, action.b);
-                if (game.movesLeft == 0) {
-                    view.screen = Screen::Result;
-                    refreshRanking(view, game);
-                }
-                break;
-            case ActionType::Hint: {
-                Pos a{}, b{};
-                if (controller.getHint(a, b)) showHint(a, b);
-                break;
-            }
-            case ActionType::Undo:
-                controller.undoLastMove();
-                break;
-            case ActionType::Pause:
-                view.screen = Screen::Paused;
-                break;
-            case ActionType::Restart:
-                beginGame(controller, view);
-                break;
-            case ActionType::ChangeMode:
-                if (game.movesLeft == game.initialMoves) {
-                    view.selectedMoves = nextMode(view.selectedMoves);
-                    beginGame(controller, view);
-                }
-                break;
-            default:
-                break;
-            }
+            handlePlayingAction(controller, view, action);
             break;
-
         case Screen::Paused:
-            if (action.type == ActionType::Resume) {
-                view.screen = Screen::Playing;
-            } else if (action.type == ActionType::Restart) {
-                beginGame(controller, view);
-            } else if (action.type == ActionType::BackToMenu) {
-                view.screen = Screen::Menu;
-                refreshRanking(view, game);
-            }
+            handlePausedAction(controller, view, action);
             break;
-
         case Screen::Result:
-            if (action.type == ActionType::Undo) {
-                if (controller.undoLastMove()) {
-                    view.screen = Screen::Playing;
-                    view.newRecord = false;
-                }
-            } else if (action.type == ActionType::BackToMenu) {
-                finishGame(game, view);
-                view.screen = Screen::Menu;
-                refreshRanking(view, game);
-            } else if (action.type == ActionType::Restart ||
-                       action.type == ActionType::ChangeMode) {
-                finishGame(game, view);
-                if (action.type == ActionType::ChangeMode) {
-                    view.selectedMoves = nextMode(view.selectedMoves);
-                }
-                beginGame(controller, view);
-            }
+            handleResultAction(controller, view, action);
             break;
         }
     }
+
+    finishGame(controller.getGame(), view);
+    closeView();
+    return 0;
 }
