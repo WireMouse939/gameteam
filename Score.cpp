@@ -10,8 +10,8 @@ int pointsFor(int count, int round) {
     constexpr int perGem = 10;
     constexpr int limit = std::numeric_limits<int>::max();
 
-    // 乘法前判断，以防整数溢出。
-    if (count > limit / (perGem * round)) {
+    // 防整数溢出
+    if (count > limit / perGem / round) {
         return limit;
     }
 
