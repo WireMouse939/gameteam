@@ -43,14 +43,65 @@ std::queue<Pos> findMatches(const Board& board) {
 }
 
 namespace {
-enum class SearchMode { FirstValid, Best };
+enum class SearchMode { FirstValid, Best, CheckShuffle };
 
 struct Move {
     Pos from{}, to{};
     int count = 0;
 };
 
+// 长度为 3 的窗口沿第 i 行向右滑、沿第 i 列向下滑，找到一组三连就返回。
+bool hasAnyMatch(const Board& board) {
+    for (int i = 0; i < N; ++i) {
+        for (int left = 0, right = 2; right < N; ++left, ++right) {
+            const int rowColor = board[i][left];
+            if (rowColor != 0 && board[i][left + 1] == rowColor && board[i][right] == rowColor) return true;
+            const int colColor = board[left][i];
+            if (colColor != 0 && board[left + 1][i] == colColor && board[right][i] == colColor) return true;
+        }
+    }
+    return false;
+}
+
+// 模拟 source 的宝石落到 center。仅用于原本没有三连、两格颜色不同的棋盘。
+int countAt(const Board& board, Pos center, Pos source) {
+    const int color = board[source.row][source.col];
+    if (color == 0) return 0;
+
+    auto countDirection = [&](int dr, int dc) {
+        int count = 0;
+        // 单侧若已有三个连续同色格，交换前就存在三连，因此最多看两格。
+        for (int step = 1; step <= 2; ++step) {
+            const int r = center.row + step * dr;
+            const int c = center.col + step * dc;
+            if (r < 0 || r >= N || c < 0 || c >= N) break;
+            // source 交换后已变成另一种颜色，不能再读它原来的颜色。
+            if (r == source.row && c == source.col) break;
+            if (board[r][c] != color) break;
+            ++count;
+        }
+        return count;
+    };
+
+    const int horizontal = countDirection(0, -1) + 1 + countDirection(0, 1);
+    const int vertical = countDirection(-1, 0) + 1 + countDirection(1, 0);
+    if (horizontal >= 3 && vertical >= 3) return horizontal + vertical - 1;
+    if (horizontal >= 3) return horizontal;
+    if (vertical >= 3) return vertical;
+    return 0;
+}
+
+// 兼容传入已有三连的棋盘。此时远处的匹配也要计入，不能只看交换位置。
+int countByFullScan(const Board& board, Pos from, Pos to) {
+    Board trial = board;
+    if (!swapAdjacent(trial, from, to)) return 0;
+    return static_cast<int>(findMatches(trial).size());
+}
+
 Move searchMoves(const Board& board, SearchMode mode) {
+    const bool stable = !hasAnyMatch(board);
+    if (mode == SearchMode::CheckShuffle && !stable) return {};
+
     // 每对相邻格只试一次。方向顺序也决定了提示并列时的优先级。
     constexpr Pos directions[] = {{0, 1}, {1, 0}};
     Move best;
@@ -62,12 +113,18 @@ Move searchMoves(const Board& board, SearchMode mode) {
                 if (to.row >= N || to.col >= N) continue;
                 if (board[r][c] == board[to.row][to.col]) continue;
 
-                Board trial = board;
-                if (!swapAdjacent(trial, from, to)) continue;
-                const int count = static_cast<int>(findMatches(trial).size());
+                int count;
+                if (stable) {
+                    // 新匹配必经交换点。两点换入的颜色不同，匹配集合不会重叠。
+                    count = countAt(board, from, to);
+                    if (mode != SearchMode::Best && count > 0) return {from, to, count};
+                    count += countAt(board, to, from);
+                } else {
+                    count = countByFullScan(board, from, to);
+                }
                 if (count > best.count) {
                     best = {from, to, count};
-                    if (mode == SearchMode::FirstValid) return best;
+                    if (mode != SearchMode::Best) return best;
                 }
             }
         }
@@ -105,7 +162,7 @@ bool reshuffleBoard(Board& board, std::mt19937& rng) {
         for (int i = 0; i < N * N; ++i) {
             candidate[i / N][i % N] = gems[i];
         }
-        if (findMatches(candidate).empty() && hasValidMove(candidate)) {
+        if (searchMoves(candidate, SearchMode::CheckShuffle).count > 0) {
             board = candidate;
             return true;
         }
