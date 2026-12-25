@@ -1769,9 +1769,22 @@ void paintWindow(HWND hwnd) {
     const int clientHeight = client.bottom - client.top;
 
     if (clientWidth > 0 && clientHeight > 0) {
-        fillSolidRect(target, Box{0, 0, clientWidth, clientHeight}, kBackground);
-
         const Viewport viewport = currentViewport(hwnd);
+        // 只填充等比缩放后的留白，游戏区域保留上一帧，直到新帧绘制完成。
+        const int right = viewport.left + viewport.width;
+        const int bottom = viewport.top + viewport.height;
+        const Box margins[] = {
+            {0, 0, clientWidth, viewport.top},
+            {0, bottom, clientWidth, clientHeight - bottom},
+            {0, viewport.top, viewport.left, viewport.height},
+            {right, viewport.top, clientWidth - right, viewport.height}
+        };
+        for (const Box& margin : margins) {
+            if (margin.width > 0 && margin.height > 0) {
+                fillSolidRect(target, margin, kBackground);
+            }
+        }
+
         HDC memory = CreateCompatibleDC(target);
         HBITMAP bitmap = CreateCompatibleBitmap(target, kClientWidth, kClientHeight);
         if (memory != nullptr && bitmap != nullptr) {
